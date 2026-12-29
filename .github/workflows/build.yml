@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   analyze-and-test:
     name: Analyze & Test
@@ -30,15 +33,29 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
       - run: flutter pub get
       - run: flutter build apk --release
-      - name: Upload Android APK
+      - name: Copy APK with friendly name
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Luma-Finanzas.apk
+      - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: luma-finanzas-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/Luma-Finanzas.apk
+      - name: Publish Direct Download Release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest build/app/outputs/flutter-apk/Luma-Finanzas.apk --clobber
+          else
+            gh release create latest build/app/outputs/flutter-apk/Luma-Finanzas.apk \
+              --title "Luma Finanzas (Android APK)" \
+              --notes "Descarga directa del instalador nativo Android (.apk) de Luma Finanzas."
+          fi
