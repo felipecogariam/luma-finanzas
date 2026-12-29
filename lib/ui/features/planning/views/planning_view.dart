@@ -3,9 +3,10 @@ import 'package:luma_finanzas/ui/core/app_theme.dart';
 import 'package:luma_finanzas/ui/core/formatters.dart';
 import 'package:luma_finanzas/ui/core/widgets/common_widgets.dart';
 import 'package:luma_finanzas/ui/features/app_shell/view_models/finance_view_model.dart';
+import 'package:luma_finanzas/ui/features/planning/views/quincena_payments_section.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum _PlanningTab { budgets, goals, recurring }
+enum _PlanningTab { quincenas, budgets, goals, recurring }
 
 class PlanningView extends StatefulWidget {
   const PlanningView({super.key, required this.viewModel});
@@ -17,7 +18,7 @@ class PlanningView extends StatefulWidget {
 }
 
 class _PlanningViewState extends State<PlanningView> {
-  _PlanningTab _tab = _PlanningTab.budgets;
+  _PlanningTab _tab = _PlanningTab.quincenas;
 
   @override
   Widget build(BuildContext context) {
@@ -35,34 +36,49 @@ class _PlanningViewState extends State<PlanningView> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Presupuestos inteligentes, bolsillos de ahorro y suscripciones bajo control.',
+          'Pagos por quincena, presupuestos, bolsillos de ahorro y suscripciones.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 14),
-        SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<_PlanningTab>(
-            segments: const [
-              ButtonSegment(
-                value: _PlanningTab.budgets,
-                label: Text('Presupuestos'),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ChoiceChip(
+                avatar: const Icon(Icons.checklist_rounded, size: 17),
+                label: const Text('Quincenas'),
+                selected: _tab == _PlanningTab.quincenas,
+                onSelected: (_) => setState(() => _tab = _PlanningTab.quincenas),
               ),
-              ButtonSegment(
-                value: _PlanningTab.goals,
-                label: Text('Metas'),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                avatar: const Icon(Icons.pie_chart_outline_rounded, size: 17),
+                label: const Text('Presupuestos'),
+                selected: _tab == _PlanningTab.budgets,
+                onSelected: (_) => setState(() => _tab = _PlanningTab.budgets),
               ),
-              ButtonSegment(
-                value: _PlanningTab.recurring,
-                label: Text('Recurrentes'),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                avatar: const Icon(Icons.savings_outlined, size: 17),
+                label: const Text('Metas'),
+                selected: _tab == _PlanningTab.goals,
+                onSelected: (_) => setState(() => _tab = _PlanningTab.goals),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                avatar: const Icon(Icons.repeat_rounded, size: 17),
+                label: const Text('Fijos'),
+                selected: _tab == _PlanningTab.recurring,
+                onSelected: (_) => setState(() => _tab = _PlanningTab.recurring),
               ),
             ],
-            selected: {_tab},
-            onSelectionChanged: (s) => setState(() => _tab = s.first),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
+        if (_tab == _PlanningTab.quincenas)
+          QuincenaPaymentsSection(viewModel: vm),
         if (_tab == _PlanningTab.budgets) _buildBudgetsTab(context, vm),
         if (_tab == _PlanningTab.goals) _buildGoalsTab(context, vm),
         if (_tab == _PlanningTab.recurring) _buildRecurringTab(context, vm),

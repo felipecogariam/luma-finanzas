@@ -53,6 +53,10 @@ class FinanceViewModel extends ChangeNotifier {
   List<RecurringBill> _recurringBills = const [];
   List<RecurringBill> get recurringBills => List.unmodifiable(_recurringBills);
 
+  List<QuincenaPayment> _quincenaPayments = const [];
+  List<QuincenaPayment> get quincenaPayments =>
+      List.unmodifiable(_quincenaPayments);
+
   bool _isDemoData = false;
   bool get isDemoData => _isDemoData;
 
@@ -75,6 +79,7 @@ class FinanceViewModel extends ChangeNotifier {
     _budgets = List<BudgetLimit>.from(snapshot.budgets);
     _goals = List<SavingsGoal>.from(snapshot.goals);
     _recurringBills = List<RecurringBill>.from(snapshot.recurringBills);
+    _quincenaPayments = List<QuincenaPayment>.from(snapshot.quincenaPayments);
     _primaryCurrency = snapshot.primaryCurrency;
     _userName = snapshot.userName;
     _geminiApiKey = snapshot.geminiApiKey;
@@ -88,6 +93,7 @@ class FinanceViewModel extends ChangeNotifier {
         budgets: _budgets,
         goals: _goals,
         recurringBills: _recurringBills,
+        quincenaPayments: _quincenaPayments,
         primaryCurrency: _primaryCurrency,
         userName: _userName,
         geminiApiKey: _geminiApiKey,
@@ -385,6 +391,7 @@ class FinanceViewModel extends ChangeNotifier {
     _budgets = [];
     _goals = [];
     _recurringBills = [];
+    _quincenaPayments = [];
     _isDemoData = false;
     notifyListeners();
     await _persist();
@@ -403,6 +410,87 @@ class FinanceViewModel extends ChangeNotifier {
     notifyListeners();
     await _persist();
     return true;
+  }
+
+  // ---- Quincena Pending Payments Checklist ----
+
+  List<QuincenaPayment> paymentsForQuincena(int quincenaNumber) {
+    final list = _quincenaPayments
+        .where((p) => p.appliesToQuincena(quincenaNumber))
+        .toList()
+      ..sort((a, b) => a.dueDay.compareTo(b.dueDay));
+    return list;
+  }
+
+  Future<void> addQuincenaPayment(QuincenaPayment payment) async {
+    _quincenaPayments = [..._quincenaPayments, payment];
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> updateQuincenaPayment(QuincenaPayment updated) async {
+    _quincenaPayments = _quincenaPayments
+        .map((p) => p.id == updated.id ? updated : p)
+        .toList();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> deleteQuincenaPayment(String id) async {
+    _quincenaPayments = _quincenaPayments.where((p) => p.id != id).toList();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Marks or unmarks a quincena payment for [cycleKey] (e.g. '2026-12-Q2').
+  /// When marking as paid and [recordExpenseTransaction] is true, also creates
+  /// an expense transaction deducting from the selected account.
+  Future<void> setQuincenaPaymentPaid({
+    required QuincenaPayment payment,
+    required String cycleKey,
+    required bool paid,
+    bool recordExpenseTransaction = false,
+    String? accountIdOverride,
+  }) async {
+    final updatedCycles = List<String>.from(payment.paidCycles);
+    if (paid) {
+      if (!updatedCycles.contains(cycleKey)) {
+        updatedCycles.add(cycleKey);
+      }
+    } else {
+      updatedCycles.remove(cycleKey);
+    }
+
+    _quincenaPayments = _quincenaPayments
+        .map(
+          (p) => p.id == payment.id ? p.copyWith(paidCycles: updatedCycles) : p,
+        )
+        .toList();
+
+    if (paid && recordExpenseTransaction) {
+      final accountId = accountIdOverride ??
+          (accountById(payment.accountId)?.id ??
+              (_accounts.isNotEmpty ? _accounts.first.id : ''));
+      await addTransaction(
+        FinanceTransaction(
+          id: 'tx_qp_${DateTime.now().microsecondsSinceEpoch}',
+          title: payment.title,
+          amount: payment.amountCop,
+          currency: CurrencyCode.cop,
+          type: TransactionType.expense,
+          categoryId: payment.categoryId,
+          accountId: accountId,
+          date: DateTime.now(),
+          merchant: payment.title,
+          isRecurring: true,
+          note: 'Pago de quincena ($cycleKey)',
+        ),
+      );
+      return;
+    }
+
+    notifyListeners();
+    await _persist();
   }
 
   Future<void> upsertBudget(String categoryId, double limitCop) async {

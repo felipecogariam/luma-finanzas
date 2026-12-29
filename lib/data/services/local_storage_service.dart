@@ -68,10 +68,12 @@ class LocalStorageService {
       budgets: snapshot.budgets,
       goals: snapshot.goals,
       recurringBills: snapshot.recurringBills,
+      quincenaPayments: snapshot.quincenaPayments,
       primaryCurrency: snapshot.primaryCurrency,
       userName: snapshot.userName,
       geminiApiKey: '', // Never leak API key in exported backups
       darkMode: snapshot.darkMode,
+      isDemoData: snapshot.isDemoData,
     );
     const encoder = JsonEncoder.withIndent('  ');
     return encoder.convert(sanitized.toJson());
@@ -534,12 +536,63 @@ class LocalStorageService {
       ),
     ];
 
+    final currentQ1 = QuincenaPayment.cycleKey(now.year, now.month, 1);
+    final quincenaPayments = [
+      QuincenaPayment(
+        id: 'qp_rent',
+        title: 'Arriendo Apartamento',
+        amountCop: 1850000,
+        quincena: QuincenaPeriod.first,
+        dueDay: 5,
+        categoryId: 'vivienda',
+        accountId: 'acc_bancolombia',
+        paidCycles: [currentQ1],
+      ),
+      const QuincenaPayment(
+        id: 'qp_internet',
+        title: 'Internet Fibra Óptica',
+        amountCop: 119000,
+        quincena: QuincenaPeriod.first,
+        dueDay: 12,
+        categoryId: 'servicios',
+        accountId: 'acc_bancolombia',
+      ),
+      const QuincenaPayment(
+        id: 'qp_energy',
+        title: 'Energía y Agua',
+        amountCop: 248000,
+        quincena: QuincenaPeriod.second,
+        dueDay: 20,
+        categoryId: 'servicios',
+        accountId: 'acc_bancolombia',
+      ),
+      const QuincenaPayment(
+        id: 'qp_phone',
+        title: 'Plan Celular Postpago',
+        amountCop: 65000,
+        quincena: QuincenaPeriod.second,
+        dueDay: 25,
+        categoryId: 'servicios',
+        accountId: 'acc_nequi',
+      ),
+      const QuincenaPayment(
+        id: 'qp_market',
+        title: 'Mercado Quincenal',
+        amountCop: 320000,
+        quincena: QuincenaPeriod.both,
+        dueDay: 15,
+        categoryId: 'supermercado',
+        accountId: 'acc_nequi',
+      ),
+    ];
+
     return FinanceSnapshot(
       accounts: accounts,
       transactions: transactions,
       budgets: budgets,
       goals: goals,
       recurringBills: recurringBills,
+      quincenaPayments: quincenaPayments,
       primaryCurrency: CurrencyCode.cop,
       userName: 'Felipe',
       geminiApiKey: const String.fromEnvironment('GEMINI_API_KEY'),

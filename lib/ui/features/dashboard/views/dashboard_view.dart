@@ -4,6 +4,7 @@ import 'package:luma_finanzas/ui/core/formatters.dart';
 import 'package:luma_finanzas/ui/core/widgets/common_widgets.dart';
 import 'package:luma_finanzas/ui/features/app_shell/view_models/finance_view_model.dart';
 import 'package:luma_finanzas/ui/features/onboarding/views/personal_setup_sheet.dart';
+import 'package:luma_finanzas/ui/features/planning/views/quincena_payments_section.dart';
 import 'package:luma_finanzas/ui/features/scanner/views/screenshot_scanner_sheet.dart';
 import 'package:luma_finanzas/ui/features/settings/views/account_editor_dialog.dart';
 import 'package:luma_finanzas/ui/features/transactions/views/transaction_form_sheet.dart';
@@ -349,6 +350,13 @@ class DashboardView extends StatelessWidget {
         ),
         const SizedBox(height: 18),
 
+        // Live Quincena Pending vs Paid Alert Card
+        QuincenaDashboardAlertCard(
+          viewModel: viewModel,
+          onOpenQuincenas: () => onNavigateTab(2),
+        ),
+        const SizedBox(height: 16),
+
         // AI Screenshot Banner Callout
         InkWell(
           borderRadius: BorderRadius.circular(22),
@@ -388,7 +396,7 @@ class DashboardView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Escanea capturas de Nequi, Bancolombia o recibos',
+                        'Escanea capturas de Banco de Bogotá, Nequi o recibos',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),

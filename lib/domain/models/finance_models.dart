@@ -735,6 +735,114 @@ class FinancialHealthReport {
   final List<String> tips;
 }
 
+enum QuincenaPeriod {
+  first('1ra Quincena (1–15)'),
+  second('2da Quincena (16–30)'),
+  both('Ambas quincenas');
+
+  const QuincenaPeriod(this.label);
+  final String label;
+
+  static QuincenaPeriod fromName(String? value) {
+    return QuincenaPeriod.values.firstWhere(
+      (q) => q.name == value,
+      orElse: () => QuincenaPeriod.first,
+    );
+  }
+}
+
+class QuincenaPayment {
+  const QuincenaPayment({
+    required this.id,
+    required this.title,
+    required this.amountCop,
+    required this.quincena,
+    required this.dueDay,
+    required this.categoryId,
+    required this.accountId,
+    this.paidCycles = const [],
+    this.note,
+  });
+
+  final String id;
+  final String title;
+  final double amountCop;
+  final QuincenaPeriod quincena;
+  final int dueDay; // 1-31
+  final String categoryId;
+  final String accountId;
+
+  /// Cycle keys where this item was paid, e.g. '2026-12-Q1' or '2026-12-Q2'.
+  final List<String> paidCycles;
+  final String? note;
+
+  static String cycleKey(int year, int month, int quincenaNumber) =>
+      '$year-${month.toString().padLeft(2, '0')}-Q$quincenaNumber';
+
+  static int quincenaForDate(DateTime date) => date.day <= 15 ? 1 : 2;
+
+  bool appliesToQuincena(int quincenaNumber) {
+    if (quincena == QuincenaPeriod.both) return true;
+    return quincenaNumber == 1
+        ? quincena == QuincenaPeriod.first
+        : quincena == QuincenaPeriod.second;
+  }
+
+  bool isPaidForCycle(String cycle) => paidCycles.contains(cycle);
+
+  QuincenaPayment copyWith({
+    String? id,
+    String? title,
+    double? amountCop,
+    QuincenaPeriod? quincena,
+    int? dueDay,
+    String? categoryId,
+    String? accountId,
+    List<String>? paidCycles,
+    String? note,
+  }) {
+    return QuincenaPayment(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      amountCop: amountCop ?? this.amountCop,
+      quincena: quincena ?? this.quincena,
+      dueDay: dueDay ?? this.dueDay,
+      categoryId: categoryId ?? this.categoryId,
+      accountId: accountId ?? this.accountId,
+      paidCycles: paidCycles ?? this.paidCycles,
+      note: note ?? this.note,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'amountCop': amountCop,
+        'quincena': quincena.name,
+        'dueDay': dueDay,
+        'categoryId': categoryId,
+        'accountId': accountId,
+        'paidCycles': paidCycles,
+        'note': note,
+      };
+
+  factory QuincenaPayment.fromJson(Map<String, dynamic> json) {
+    return QuincenaPayment(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      amountCop: (json['amountCop'] as num?)?.toDouble() ?? 0,
+      quincena: QuincenaPeriod.fromName(json['quincena'] as String?),
+      dueDay: json['dueDay'] as int? ?? 15,
+      categoryId: json['categoryId'] as String? ?? 'servicios',
+      accountId: json['accountId'] as String? ?? '',
+      paidCycles: (json['paidCycles'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      note: json['note'] as String?,
+    );
+  }
+}
+
 class FinanceSnapshot {
   const FinanceSnapshot({
     required this.accounts,
@@ -746,6 +854,7 @@ class FinanceSnapshot {
     required this.userName,
     required this.geminiApiKey,
     required this.darkMode,
+    this.quincenaPayments = const [],
     this.isDemoData = false,
   });
 
@@ -754,6 +863,7 @@ class FinanceSnapshot {
   final List<BudgetLimit> budgets;
   final List<SavingsGoal> goals;
   final List<RecurringBill> recurringBills;
+  final List<QuincenaPayment> quincenaPayments;
   final CurrencyCode primaryCurrency;
   final String userName;
   final String geminiApiKey;
@@ -766,6 +876,7 @@ class FinanceSnapshot {
         'budgets': budgets.map((b) => b.toJson()).toList(),
         'goals': goals.map((g) => g.toJson()).toList(),
         'recurringBills': recurringBills.map((r) => r.toJson()).toList(),
+        'quincenaPayments': quincenaPayments.map((q) => q.toJson()).toList(),
         'primaryCurrency': primaryCurrency.code,
         'userName': userName,
         'geminiApiKey': geminiApiKey,
@@ -789,6 +900,9 @@ class FinanceSnapshot {
           .toList(),
       recurringBills: (json['recurringBills'] as List<dynamic>? ?? [])
           .map((e) => RecurringBill.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      quincenaPayments: (json['quincenaPayments'] as List<dynamic>? ?? [])
+          .map((e) => QuincenaPayment.fromJson(e as Map<String, dynamic>))
           .toList(),
       primaryCurrency: CurrencyCode.fromCode(json['primaryCurrency'] as String?),
       userName: json['userName'] as String? ?? 'Felipe',

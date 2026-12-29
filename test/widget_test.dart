@@ -214,5 +214,93 @@ void main() {
       expect(vm.accounts.first.institution, 'Banco de Bogotá');
       expect(vm.geminiApiKey, 'TEST_KEY_123');
     });
+
+    test('quincena payments track paid vs pending per cycle and deduct balance on pay',
+        () async {
+      final vm = FinanceViewModel(
+        repository: FinanceRepository(storage: LocalStorageService()),
+        screenshotAiService: ScreenshotAiService(),
+        insightsService: FinancialInsightsService(),
+      );
+      await vm.initialize();
+
+      await vm.startFreshWithUserSetup(
+        userName: 'Felipe',
+        currency: CurrencyCode.cop,
+        accounts: const [
+          FinanceAccount(
+            id: 'acc_bdb',
+            name: 'Banco de Bogotá',
+            institution: 'Banco de Bogotá',
+            type: AccountType.bank,
+            balanceCop: 2000000,
+            colorValue: 0xFF0043A9,
+          ),
+        ],
+      );
+
+      final rent = const QuincenaPayment(
+        id: 'qp_1',
+        title: 'Arriendo',
+        amountCop: 800000,
+        quincena: QuincenaPeriod.first,
+        dueDay: 5,
+        categoryId: 'vivienda',
+        accountId: 'acc_bdb',
+      );
+      final internet = const QuincenaPayment(
+        id: 'qp_2',
+        title: 'Internet',
+        amountCop: 120000,
+        quincena: QuincenaPeriod.second,
+        dueDay: 20,
+        categoryId: 'servicios',
+        accountId: 'acc_bdb',
+      );
+      final market = const QuincenaPayment(
+        id: 'qp_3',
+        title: 'Mercado Quincenal',
+        amountCop: 300000,
+        quincena: QuincenaPeriod.both,
+        dueDay: 15,
+        categoryId: 'supermercado',
+        accountId: 'acc_bdb',
+      );
+
+      await vm.addQuincenaPayment(rent);
+      await vm.addQuincenaPayment(internet);
+      await vm.addQuincenaPayment(market);
+
+      expect(vm.paymentsForQuincena(1).map((p) => p.id), containsAll(['qp_1', 'qp_3']));
+      expect(vm.paymentsForQuincena(1).map((p) => p.id), isNot(contains('qp_2')));
+      expect(vm.paymentsForQuincena(2).map((p) => p.id), containsAll(['qp_2', 'qp_3']));
+
+      final cycleQ1 = QuincenaPayment.cycleKey(2026, 12, 1);
+      final cycleQ2 = QuincenaPayment.cycleKey(2026, 12, 2);
+
+      await vm.setQuincenaPaymentPaid(
+        payment: rent,
+        cycleKey: cycleQ1,
+        paid: true,
+        recordExpenseTransaction: true,
+      );
+
+      final updatedRent = vm.quincenaPayments.firstWhere((p) => p.id == 'qp_1');
+      expect(updatedRent.isPaidForCycle(cycleQ1), isTrue);
+      expect(updatedRent.isPaidForCycle(cycleQ2), isFalse);
+      expect(vm.netWorthCop, 1200000);
+      expect(vm.transactions, hasLength(1));
+
+      // Unmark paid
+      await vm.setQuincenaPaymentPaid(
+        payment: updatedRent,
+        cycleKey: cycleQ1,
+        paid: false,
+      );
+      expect(
+        vm.quincenaPayments.firstWhere((p) => p.id == 'qp_1').isPaidForCycle(cycleQ1),
+        isFalse,
+      );
+    });
   });
 }
