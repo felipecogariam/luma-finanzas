@@ -1,11 +1,11 @@
 {
-    "name": "luma_finanzas",
-    "short_name": "luma_finanzas",
+    "name": "Luma Finanzas",
+    "short_name": "Luma Finanzas",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0B1120",
+    "theme_color": "#0EA57A",
+    "description": "Finanzas personales inteligentes con escáner IA de capturas de pantalla para iOS, Android y Web.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
