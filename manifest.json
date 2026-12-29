@@ -1,0 +1,35 @@
+{
+    "name": "Luma Finanzas",
+    "short_name": "Luma Finanzas",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#0B1120",
+    "theme_color": "#0EA57A",
+    "description": "Finanzas personales inteligentes con escáner IA de capturas de pantalla para iOS, Android y Web.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
