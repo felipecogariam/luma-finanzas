@@ -282,12 +282,19 @@ class GeminiConnectionTestResult {
   final String message;
 }
 
+class _GeminiModelTarget {
+  const _GeminiModelTarget(this.model, this.thinkingLevel);
+  final String model;
+  final String thinkingLevel;
+}
+
 class ScreenshotAiService {
   static const String _interactionsEndpoint =
       'https://generativelanguage.googleapis.com/v1/interactions';
-  static const List<String> _candidateModels = [
-    'gemini-helium',
-    'gemini-4-hydrogen',
+  static const List<_GeminiModelTarget> _candidateModels = [
+    _GeminiModelTarget('gemini-3.5-flash-lite', 'minimal'),
+    _GeminiModelTarget('gemini-helium', 'low'),
+    _GeminiModelTarget('gemini-4-hydrogen', 'low'),
   ];
 
   static const List<SampleScreenshotPreset> samplePresets = [
@@ -436,7 +443,7 @@ class ScreenshotAiService {
     }
 
     String lastError = 'No se pudo conectar.';
-    for (final model in _candidateModels) {
+    for (final target in _candidateModels) {
       try {
         final response = await http
             .post(
@@ -446,17 +453,21 @@ class ScreenshotAiService {
                 'x-goog-api-key': trimmed,
               },
               body: jsonEncode({
-                'model': model,
+                'model': target.model,
                 'store': false,
+                'generation_config': {
+                  'thinking_level': target.thinkingLevel,
+                },
                 'input': 'Responde únicamente: OK',
               }),
             )
-            .timeout(const Duration(seconds: 15));
+            .timeout(const Duration(seconds: 20));
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
           return GeminiConnectionTestResult(
             success: true,
-            message: '¡Conexión exitosa! Gemini Vision IA ($model) está listo.',
+            message:
+                '¡Conexión exitosa! Gemini Vision IA (${target.model}) está listo.',
           );
         }
         lastError = _extractHttpError(response.statusCode, response.body);
@@ -747,26 +758,30 @@ Extrae TODOS los movimientos financieros visibles (normalmente 1, o varios si es
 
 Reglas críticas para identificar el BANCO o APP ("bankSource"):
 - Identifica SIEMPRE el nombre exacto del banco o app viendo el logo, encabezado, colores, nombre del producto o texto (ej. "Banco de Bogotá", "Davivienda", "BBVA", "Banco de Occidente", "Nequi", "Bancolombia", "Nu Colombia", "Lulo Bank", "AV Villas", etc.).
-- No asumas Bancolombia o Nequi si la captura pertenece a otro banco. Si ves logo azul de Banco de Bogotá / Grupo Aval / "Banca Móvil" de Banco de Bogotá, devuelve "Banco de Bogotá".
+- MUY IMPORTANTE en transferencias Bre-B / Transfiya / interbancarias: si el comprobante dice "Desde: [Banco A]" y "Destino: [Banco B]" (por ejemplo: encabezado azul de Banco de Bogotá, "Transferencia exitosa Bre-B", "Desde: Banco de Bogotá", "Para: Juan Pérez", "Destino: DAVIPLATA"), entonces cuando es un GASTO/ENVÍO el campo "bankSource" DEBE ser el banco de ORIGEN ("Banco de Bogotá"), y el nombre en "Para:" va en "merchant" y en "title" (ej. "Transferencia a Juan Pérez").
+- No asumas Bancolombia o Nequi si la captura pertenece a otro banco. Si ves encabezado azul de Banco de Bogotá / Grupo Aval / "Banca Móvil" de Banco de Bogotá, devuelve "Banco de Bogotá".
 
 Reglas críticas para distinguir INGRESO ("income") vs GASTO ("expense"):
 - "income" (Ingreso): "Recibiste plata", "Te envió", "Transferencia recibida", "Abono en cuenta", "Consignación", "Nómina", "Pago recibido", "Rendimientos", "Devolución", "Crédito", montos con signo "+" o flecha/color verde de entrada.
-- "expense" (Gasto): "Pagaste", "Enviaste", "Pasaste plata", "Transferencia exitosa" (cuando envías a otro destino), "Compra aprobada", "Transacción aprobada", "Retiro", "Débito", "Factura", "Total a pagar", recibos de tiendas/restaurantes, montos con signo "-".
+- "expense" (Gasto): "Pagaste", "Enviaste", "Pasaste plata", "Transferencia exitosa" (cuando envías a otro destino, incluyendo Bre-B), "Compra aprobada", "Transacción aprobada", "Retiro", "Débito", "Factura", "Total a pagar", recibos de tiendas/restaurantes, montos con signo "-".
 
 Reglas de montos en Colombia/Latam:
-- "\$ 45.000" o "\$45.000,00" significa 45000 en COP (punto = miles, coma = decimales).
+- "\$ 45.000", "\$50.000,00" o "\$45.000,00" significa 45000 o 50000 en COP (punto = miles, coma = decimales).
 - "USD 15.99" o "US\$ 15.99" significa 15.99 en USD.
-- NUNCA confundas el número de comprobante, celular o los últimos 4 dígitos de la cuenta/tarjeta con el monto.
+- NUNCA confundas el número de comprobante, llave, celular o los últimos 4 dígitos de la cuenta/tarjeta con el monto.
 
 Responde ÚNICAMENTE con un objeto JSON válido que cumpla el esquema. Usa español claro en "title" y "reason".
 ''';
 
     Object? lastError;
-    for (final model in _candidateModels) {
+    for (final target in _candidateModels) {
       try {
         final body = {
-          'model': model,
+          'model': target.model,
           'store': false,
+          'generation_config': {
+            'thinking_level': target.thinkingLevel,
+          },
           'input': [
             {'type': 'text', 'text': prompt},
             {
@@ -833,7 +848,7 @@ Responde ÚNICAMENTE con un objeto JSON válido que cumpla el esquema. Usa espa�
               },
               body: jsonEncode(body),
             )
-            .timeout(const Duration(seconds: 30));
+            .timeout(const Duration(seconds: 45));
 
         if (response.statusCode < 200 || response.statusCode >= 300) {
           final errMsg = _extractHttpError(response.statusCode, response.body);
@@ -884,7 +899,7 @@ Responde ÚNICAMENTE con un objeto JSON válido que cumpla el esquema. Usa espa�
                   .clamp(0.0, 1.0),
               reason: item['reason'] as String? ??
                   'Detectado visualmente con Gemini Vision IA.',
-              engineLabel: 'Gemini Vision IA ($model)',
+              engineLabel: 'Gemini Vision IA (${target.model})',
               merchant: (item['merchant'] as String?)?.trim(),
               bankSource: normalizedBank,
               note: (item['note'] as String?)?.trim(),
