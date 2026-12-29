@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:luma_finanzas/data/services/screenshot_ai_service.dart';
 import 'package:luma_finanzas/domain/models/finance_models.dart';
 import 'package:luma_finanzas/ui/core/app_theme.dart';
 import 'package:luma_finanzas/ui/core/formatters.dart';
@@ -125,16 +126,17 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Row(
+                Text(
+                  'Se guarda solo en tu dispositivo.',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Se guarda solo en tu dispositivo.',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
                     FilledButton.tonal(
                       onPressed: () async {
                         await vm.setGeminiApiKey(_apiKeyController.text);
@@ -150,6 +152,25 @@ class _SettingsViewState extends State<SettingsView> {
                         );
                       },
                       child: const Text('Guardar clave'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await vm.setGeminiApiKey(_apiKeyController.text);
+                        final res = await vm.testGeminiApiKey(
+                          _apiKeyController.text,
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: res.success
+                                ? LumaColors.income
+                                : LumaColors.expense,
+                            content: Text(res.message),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.wifi_tethering_rounded, size: 17),
+                      label: const Text('Probar conexión'),
                     ),
                   ],
                 ),
@@ -461,52 +482,96 @@ class _SettingsViewState extends State<SettingsView> {
     final nameCtrl = TextEditingController();
     final instCtrl = TextEditingController();
     final balCtrl = TextEditingController(text: '0');
-    AccountType type = AccountType.wallet;
+    AccountType type = AccountType.bank;
+    int selectedColorValue = 0xFF0EA57A;
+
+    const quickBanks = [
+      'Banco de Bogotá',
+      'Davivienda',
+      'BBVA',
+      'Banco de Occidente',
+      'Banco AV Villas',
+      'Scotiabank Colpatria',
+      'Lulo Bank',
+      'RappiPay',
+      'Ualá',
+      'Dale!',
+    ];
 
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: const Text('Nueva cuenta o billetera'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre',
-                  hintText: 'Ej: RappiPay, Banco de Bogotá',
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Selección rápida de banco:',
+                  style: Theme.of(ctx).textTheme.labelMedium,
                 ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: instCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Banco o app',
-                  hintText: 'Ej: RappiPay, BBVA, Nequi',
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: quickBanks.map((bankName) {
+                    final preset =
+                        ColombianBankCatalog.findByNameOrAlias(bankName);
+                    return ActionChip(
+                      label: Text(bankName, style: const TextStyle(fontSize: 12)),
+                      onPressed: () {
+                        setDialogState(() {
+                          nameCtrl.text = bankName;
+                          instCtrl.text = bankName;
+                          if (preset != null) {
+                            type = preset.defaultAccountType;
+                            selectedColorValue = preset.colorValue;
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
                 ),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<AccountType>(
-                initialValue: type,
-                decoration: const InputDecoration(labelText: 'Tipo'),
-                items: AccountType.values
-                    .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setDialogState(() => type = v);
-                },
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: balCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Saldo inicial (COP)',
-                  prefixText: r'$ ',
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre',
+                    hintText: 'Ej: Banco de Bogotá Ahorros',
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                TextField(
+                  controller: instCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Banco o app',
+                    hintText: 'Ej: Banco de Bogotá, Davivienda, BBVA',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<AccountType>(
+                  initialValue: type,
+                  decoration: const InputDecoration(labelText: 'Tipo'),
+                  items: AccountType.values
+                      .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setDialogState(() => type = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: balCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Saldo inicial (COP)',
+                    prefixText: r'$ ',
+                  ),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -520,16 +585,20 @@ class _SettingsViewState extends State<SettingsView> {
                       balCtrl.text.replaceAll('.', '').trim(),
                     ) ??
                     0;
+                final inst = instCtrl.text.trim().isEmpty
+                    ? nameCtrl.text.trim()
+                    : instCtrl.text.trim();
+                final matchedColor =
+                    ColombianBankCatalog.findByNameOrAlias(inst)?.colorValue ??
+                        selectedColorValue;
                 await vm.addAccount(
                   FinanceAccount(
                     id: 'acc_${DateTime.now().microsecondsSinceEpoch}',
                     name: nameCtrl.text.trim(),
-                    institution: instCtrl.text.trim().isEmpty
-                        ? nameCtrl.text.trim()
-                        : instCtrl.text.trim(),
+                    institution: inst,
                     type: type,
                     balanceCop: bal,
-                    colorValue: 0xFF0EA57A,
+                    colorValue: matchedColor,
                   ),
                 );
                 if (ctx.mounted) Navigator.of(ctx).pop();

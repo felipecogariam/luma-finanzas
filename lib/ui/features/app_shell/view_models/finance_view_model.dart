@@ -304,6 +304,37 @@ class FinanceViewModel extends ChangeNotifier {
     );
   }
 
+  Future<GeminiConnectionTestResult> testGeminiApiKey(String apiKey) {
+    return _screenshotAiService.testApiKey(apiKey);
+  }
+
+  /// Finds an existing account matching [bankName] or creates one automatically
+  /// with official colors/type from ColombianBankCatalog.
+  Future<FinanceAccount> ensureAccountForBank(String bankName) async {
+    final trimmed = bankName.trim();
+    final lower = trimmed.toLowerCase();
+    for (final acc in _accounts) {
+      if (acc.institution.toLowerCase() == lower ||
+          acc.name.toLowerCase().contains(lower) ||
+          lower.contains(acc.institution.toLowerCase())) {
+        return acc;
+      }
+    }
+
+    final preset = ColombianBankCatalog.findByNameOrAlias(trimmed);
+    final resolvedName = preset?.name ?? trimmed;
+    final newAcc = FinanceAccount(
+      id: 'acc_${DateTime.now().microsecondsSinceEpoch}',
+      name: resolvedName,
+      institution: resolvedName,
+      type: preset?.defaultAccountType ?? AccountType.bank,
+      balanceCop: 0,
+      colorValue: preset?.colorValue ?? 0xFF0EA57A,
+    );
+    await addAccount(newAcc);
+    return newAcc;
+  }
+
   // ---- Accounts, Budgets, Goals, Recurring ----
 
   Future<void> addAccount(FinanceAccount account) async {

@@ -50,6 +50,8 @@ class _ScreenshotScannerSheetState extends State<_ScreenshotScannerSheet> {
   CurrencyCode _editCurrency = CurrencyCode.cop;
   String _editCategoryId = 'alimentacion';
   String _editAccountId = 'acc_nequi';
+  String? _detectedBankName;
+  bool _bankHasExistingAccount = true;
 
   @override
   void initState() {
@@ -82,10 +84,28 @@ class _ScreenshotScannerSheetState extends State<_ScreenshotScannerSheet> {
     _editType = c.type;
     _editCurrency = c.currency;
     _editCategoryId = c.categoryId;
+    _detectedBankName = c.bankSource;
+    _bankHasExistingAccount = c.suggestedAccountId != null;
     _editAccountId = c.suggestedAccountId ??
         (widget.viewModel.accounts.isNotEmpty
             ? widget.viewModel.accounts.first.id
             : '');
+  }
+
+  Future<void> _createAndSelectDetectedBankAccount() async {
+    final bank = _detectedBankName?.trim();
+    if (bank == null || bank.isEmpty) return;
+    final created = await widget.viewModel.ensureAccountForBank(bank);
+    if (!mounted) return;
+    setState(() {
+      _editAccountId = created.id;
+      _bankHasExistingAccount = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Cuenta "${created.name}" creada y seleccionada.'),
+      ),
+    );
   }
 
   Future<void> _pickScreenshot(ImageSource source) async {
@@ -97,7 +117,7 @@ class _ScreenshotScannerSheetState extends State<_ScreenshotScannerSheet> {
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
-      final mime = _guessMimeType(file.name);
+      final mime = ScreenshotAiService.detectMimeType(bytes, file.name);
 
       setState(() {
         _selectedImageBytes = bytes;
@@ -243,13 +263,6 @@ class _ScreenshotScannerSheetState extends State<_ScreenshotScannerSheet> {
             : LumaColors.indigo,
       ),
     );
-  }
-
-  String _guessMimeType(String fileName) {
-    final lower = fileName.toLowerCase();
-    if (lower.endsWith('.png')) return 'image/png';
-    if (lower.endsWith('.webp')) return 'image/webp';
-    return 'image/jpeg';
   }
 
   @override
@@ -799,7 +812,71 @@ class _ScreenshotScannerSheetState extends State<_ScreenshotScannerSheet> {
                                 },
                               ),
                               const SizedBox(height: 12),
+                              if (_detectedBankName != null &&
+                                  _detectedBankName!.isNotEmpty) ...[
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(11),
+                                  decoration: BoxDecoration(
+                                    color: (ColombianBankCatalog.findByNameOrAlias(
+                                                    _detectedBankName)
+                                                ?.colorValue !=
+                                            null
+                                        ? Color(
+                                            ColombianBankCatalog.findByNameOrAlias(
+                                                    _detectedBankName)!
+                                                .colorValue,
+                                          )
+                                        : LumaColors.primary)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.account_balance_rounded,
+                                            size: 17,
+                                            color: LumaColors.primary,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              'Banco detectado: $_detectedBankName',
+                                              style: theme.textTheme.labelLarge
+                                                  ?.copyWith(
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (!_bankHasExistingAccount) ...[
+                                        const SizedBox(height: 8),
+                                        FilledButton.tonalIcon(
+                                          onPressed:
+                                              _createAndSelectDetectedBankAccount,
+                                          icon: const Icon(
+                                            Icons.add_card_rounded,
+                                            size: 17,
+                                          ),
+                                          label: Text(
+                                            'Crear cuenta $_detectedBankName',
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
                               DropdownButtonFormField<String>(
+                                key: ValueKey(
+                                  '${_editAccountId}_${widget.viewModel.accounts.length}',
+                                ),
                                 initialValue: _editAccountId,
                                 decoration: const InputDecoration(
                                   labelText: 'Cuenta / Billetera',
