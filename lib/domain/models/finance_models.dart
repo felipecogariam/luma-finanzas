@@ -746,6 +746,7 @@ class FinanceSnapshot {
     required this.userName,
     required this.geminiApiKey,
     required this.darkMode,
+    this.isDemoData = false,
   });
 
   final List<FinanceAccount> accounts;
@@ -757,6 +758,7 @@ class FinanceSnapshot {
   final String userName;
   final String geminiApiKey;
   final bool darkMode;
+  final bool isDemoData;
 
   Map<String, dynamic> toJson() => {
         'accounts': accounts.map((a) => a.toJson()).toList(),
@@ -768,6 +770,7 @@ class FinanceSnapshot {
         'userName': userName,
         'geminiApiKey': geminiApiKey,
         'darkMode': darkMode,
+        'isDemoData': isDemoData,
       };
 
   factory FinanceSnapshot.fromJson(Map<String, dynamic> json) {
@@ -791,6 +794,7 @@ class FinanceSnapshot {
       userName: json['userName'] as String? ?? 'Felipe',
       geminiApiKey: json['geminiApiKey'] as String? ?? '',
       darkMode: json['darkMode'] as bool? ?? false,
+      isDemoData: json['isDemoData'] as bool? ?? false,
     );
   }
 }

@@ -53,6 +53,9 @@ class FinanceViewModel extends ChangeNotifier {
   List<RecurringBill> _recurringBills = const [];
   List<RecurringBill> get recurringBills => List.unmodifiable(_recurringBills);
 
+  bool _isDemoData = false;
+  bool get isDemoData => _isDemoData;
+
   Future<void> initialize() async {
     _isLoading = true;
     notifyListeners();
@@ -76,6 +79,7 @@ class FinanceViewModel extends ChangeNotifier {
     _userName = snapshot.userName;
     _geminiApiKey = snapshot.geminiApiKey;
     _darkMode = snapshot.darkMode;
+    _isDemoData = snapshot.isDemoData;
   }
 
   FinanceSnapshot _currentSnapshot() => FinanceSnapshot(
@@ -88,6 +92,7 @@ class FinanceViewModel extends ChangeNotifier {
         userName: _userName,
         geminiApiKey: _geminiApiKey,
         darkMode: _darkMode,
+        isDemoData: _isDemoData,
       );
 
   Future<void> _persist() async {
@@ -343,6 +348,63 @@ class FinanceViewModel extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> updateAccount(FinanceAccount updated) async {
+    _accounts =
+        _accounts.map((a) => a.id == updated.id ? updated : a).toList();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> deleteAccount(String accountId) async {
+    if (_accounts.length <= 1) return;
+    _accounts = _accounts.where((a) => a.id != accountId).toList();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setPrimaryAccount(String accountId) async {
+    final idx = _accounts.indexWhere((a) => a.id == accountId);
+    if (idx <= 0) return;
+    final selected = _accounts[idx];
+    _accounts = [selected, ..._accounts.where((a) => a.id != accountId)];
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Wipes all demo data and initializes a clean 100% personal profile
+  /// with only the user's real accounts, preserving their Gemini API key and theme.
+  Future<void> startFreshWithUserSetup({
+    required String userName,
+    required CurrencyCode currency,
+    required List<FinanceAccount> accounts,
+  }) async {
+    _userName = userName;
+    _primaryCurrency = currency;
+    _accounts = List<FinanceAccount>.from(accounts);
+    _transactions = [];
+    _budgets = [];
+    _goals = [];
+    _recurringBills = [];
+    _isDemoData = false;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Imports a previously exported JSON backup while preserving the current Gemini API key.
+  Future<bool> importJsonBackup(String rawJson) async {
+    final parsed = _repository.parseJson(rawJson);
+    if (parsed == null || parsed.accounts.isEmpty) return false;
+    final preservedKey = _geminiApiKey;
+    _applySnapshot(parsed);
+    if (_geminiApiKey.trim().isEmpty && preservedKey.trim().isNotEmpty) {
+      _geminiApiKey = preservedKey;
+    }
+    _isDemoData = false;
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
   Future<void> upsertBudget(String categoryId, double limitCop) async {
     final exists = _budgets.any((b) => b.categoryId == categoryId);
     if (exists) {
@@ -453,8 +515,13 @@ class FinanceViewModel extends ChangeNotifier {
   String exportJson() => _repository.exportJson(_currentSnapshot());
 
   Future<void> resetDemoData() async {
+    final preservedKey = _geminiApiKey;
     final snapshot = await _repository.resetToDemoData();
     _applySnapshot(snapshot);
+    if (_geminiApiKey.trim().isEmpty && preservedKey.trim().isNotEmpty) {
+      _geminiApiKey = preservedKey;
+      await _persist();
+    }
     notifyListeners();
   }
 }

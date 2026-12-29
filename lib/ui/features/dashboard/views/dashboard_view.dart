@@ -3,7 +3,9 @@ import 'package:luma_finanzas/ui/core/app_theme.dart';
 import 'package:luma_finanzas/ui/core/formatters.dart';
 import 'package:luma_finanzas/ui/core/widgets/common_widgets.dart';
 import 'package:luma_finanzas/ui/features/app_shell/view_models/finance_view_model.dart';
+import 'package:luma_finanzas/ui/features/onboarding/views/personal_setup_sheet.dart';
 import 'package:luma_finanzas/ui/features/scanner/views/screenshot_scanner_sheet.dart';
+import 'package:luma_finanzas/ui/features/settings/views/account_editor_dialog.dart';
 import 'package:luma_finanzas/ui/features/transactions/views/transaction_form_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -94,7 +96,65 @@ class DashboardView extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+
+        if (viewModel.isDemoData) ...[
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => showPersonalSetupSheet(
+              context,
+              viewModel: viewModel,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: LumaColors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: LumaColors.primary.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: LumaColors.primary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.verified_user_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '¿Quieres usar TUS datos 100% reales?',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Toca aquí para borrar el demo y configurar tus bancos reales (ej. Banco de Bogotá).',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
 
         // Hero Net Worth & Monthly Cashflow Card
         Container(
@@ -433,90 +493,161 @@ class DashboardView extends StatelessWidget {
         // Accounts Carousel
         SectionHeader(
           title: 'Mis cuentas y billeteras',
-          subtitle: '${viewModel.accounts.length} cuentas activas',
-          actionLabel: 'Gestionar',
-          onActionTap: () => onNavigateTab(4),
+          subtitle: 'Toca una cuenta para editar saldo · ${viewModel.accounts.length} activas',
+          actionLabel: '+ Agregar',
+          onActionTap: () => showAccountEditorDialog(
+            context,
+            viewModel: viewModel,
+          ),
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 120,
+          height: 122,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: viewModel.accounts.length,
+            itemCount: viewModel.accounts.length + 1,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
-              final acc = viewModel.accounts[index];
-              return Container(
-                width: 178,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: theme.cardTheme.color,
+              if (index == viewModel.accounts.length) {
+                return InkWell(
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: theme.brightness == Brightness.dark
-                        ? LumaColors.darkBorder
-                        : LumaColors.lightBorder,
+                  onTap: () => showAccountEditorDialog(
+                    context,
+                    viewModel: viewModel,
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
+                  child: Container(
+                    width: 132,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: LumaColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: LumaColors.primary.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            color: acc.color.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            acc.type.icon,
-                            size: 16,
-                            color: acc.color,
+                        Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: LumaColors.primary,
+                          size: 28,
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Agregar banco\no billetera',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: LumaColors.primary,
                           ),
                         ),
-                        const Spacer(),
-                        if (acc.lastFourDigits != null)
+                      ],
+                    ),
+                  ),
+                );
+              }
+              final acc = viewModel.accounts[index];
+              return InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () => showAccountEditorDialog(
+                  context,
+                  viewModel: viewModel,
+                  existingAccount: acc,
+                ),
+                child: Container(
+                  width: 178,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: theme.cardTheme.color,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: theme.brightness == Brightness.dark
+                          ? LumaColors.darkBorder
+                          : LumaColors.lightBorder,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: acc.color.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              acc.type.icon,
+                              size: 16,
+                              color: acc.color,
+                            ),
+                          ),
+                          const Spacer(),
+                          if (index == 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    LumaColors.primary.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Text(
+                                'Principal',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: LumaColors.primary,
+                                ),
+                              ),
+                            )
+                          else if (acc.lastFourDigits != null)
+                            Text(
+                              '••${acc.lastFourDigits}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            '••${acc.lastFourDigits}',
-                            style: theme.textTheme.labelSmall?.copyWith(
+                            acc.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                      ],
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          acc.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurfaceVariant,
+                          const SizedBox(height: 2),
+                          Text(
+                            FinanceFormatters.formatFromCop(
+                              acc.balanceCop,
+                              viewModel.primaryCurrency,
+                              hideAmounts: viewModel.hideAmounts,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              color: acc.balanceCop < 0
+                                  ? LumaColors.expense
+                                  : null,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          FinanceFormatters.formatFromCop(
-                            acc.balanceCop,
-                            viewModel.primaryCurrency,
-                            hideAmounts: viewModel.hideAmounts,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
-                            color: acc.balanceCop < 0
-                                ? LumaColors.expense
-                                : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               );
             },

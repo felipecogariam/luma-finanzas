@@ -38,4 +38,8 @@ class FinanceRepository {
   String exportJson(FinanceSnapshot snapshot) {
     return _storage.exportSnapshotToJson(snapshot);
   }
+
+  FinanceSnapshot? parseJson(String rawJson) {
+    return _storage.parseSnapshotFromJson(rawJson);
+  }
 }

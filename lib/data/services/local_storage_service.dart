@@ -544,6 +544,16 @@ class LocalStorageService {
       userName: 'Felipe',
       geminiApiKey: const String.fromEnvironment('GEMINI_API_KEY'),
       darkMode: false,
+      isDemoData: true,
     );
+  }
+
+  FinanceSnapshot? parseSnapshotFromJson(String rawJson) {
+    try {
+      final decoded = jsonDecode(rawJson) as Map<String, dynamic>;
+      return FinanceSnapshot.fromJson(decoded);
+    } catch (_) {
+      return null;
+    }
   }
 }

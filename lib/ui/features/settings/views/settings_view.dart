@@ -1,9 +1,10 @@
 import 'package:flutter/services.dart';
-import 'package:luma_finanzas/data/services/screenshot_ai_service.dart';
 import 'package:luma_finanzas/domain/models/finance_models.dart';
 import 'package:luma_finanzas/ui/core/app_theme.dart';
 import 'package:luma_finanzas/ui/core/formatters.dart';
 import 'package:luma_finanzas/ui/features/app_shell/view_models/finance_view_model.dart';
+import 'package:luma_finanzas/ui/features/onboarding/views/personal_setup_sheet.dart';
+import 'package:luma_finanzas/ui/features/settings/views/account_editor_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SettingsView extends StatefulWidget {
@@ -57,6 +58,191 @@ class _SettingsViewState extends State<SettingsView> {
           'Ajustes y Herramientas',
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Personal 100% Real Data Setup Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                LumaColors.primary.withValues(alpha: 0.14),
+                const Color(0xFF0043A9).withValues(alpha: 0.10),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: LumaColors.primary.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.verified_user_rounded,
+                    color: LumaColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      vm.isDemoData
+                          ? 'Estás usando datos de ejemplo'
+                          : 'Modo 100% Personal y Privado',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                vm.isDemoData
+                    ? 'Borra los movimientos y bancos de demostración y configura TUS bancos reales (ej. Banco de Bogotá) con tus saldos reales.'
+                    : 'Todos tus datos viven únicamente en tu dispositivo. Puedes reconfigurar tus cuentas desde cero cuando quieras.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () => showPersonalSetupSheet(
+                  context,
+                  viewModel: vm,
+                ),
+                icon: const Icon(Icons.cleaning_services_rounded, size: 18),
+                label: Text(
+                  vm.isDemoData
+                      ? 'Empezar desde cero con MIS datos reales'
+                      : 'Reconfigurar mis bancos desde cero',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Accounts Manager (Full Edit, Primary, Delete, Add)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Mis cuentas y billeteras',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Toca cualquier cuenta para editar saldo, nombre o eliminar',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => showAccountEditorDialog(
+                        context,
+                        viewModel: vm,
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Agregar'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                for (int i = 0; i < vm.accounts.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    onTap: () => showAccountEditorDialog(
+                      context,
+                      viewModel: vm,
+                      existingAccount: vm.accounts[i],
+                    ),
+                    leading: CircleAvatar(
+                      backgroundColor:
+                          vm.accounts[i].color.withValues(alpha: 0.16),
+                      child: Icon(
+                        vm.accounts[i].type.icon,
+                        color: vm.accounts[i].color,
+                        size: 19,
+                      ),
+                    ),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            vm.accounts[i].name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        if (i == 0) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: LumaColors.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'Principal',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: LumaColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    subtitle: Text(
+                      '${vm.accounts[i].institution} · ${vm.accounts[i].type.label}',
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          FinanceFormatters.formatFromCop(
+                            vm.accounts[i].balanceCop,
+                            vm.primaryCurrency,
+                            hideAmounts: vm.hideAmounts,
+                          ),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: vm.accounts[i].balanceCop < 0
+                                ? LumaColors.expense
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.edit_outlined, size: 16),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -344,62 +530,7 @@ class _SettingsViewState extends State<SettingsView> {
         ),
         const SizedBox(height: 14),
 
-        // Accounts Manager
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Cuentas y billeteras',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () => _showAddAccountDialog(context, vm),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Agregar'),
-                    ),
-                  ],
-                ),
-                ...vm.accounts.map(
-                  (acc) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      backgroundColor: acc.color.withValues(alpha: 0.16),
-                      child: Icon(acc.type.icon, color: acc.color, size: 19),
-                    ),
-                    title: Text(
-                      acc.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text('${acc.institution} · ${acc.type.label}'),
-                    trailing: Text(
-                      FinanceFormatters.formatFromCop(
-                        acc.balanceCop,
-                        vm.primaryCurrency,
-                        hideAmounts: vm.hideAmounts,
-                      ),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color:
-                            acc.balanceCop < 0 ? LumaColors.expense : null,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Export & Backup + Cloud Readiness
+        // Export, Restore Backup & Privacy
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -407,7 +538,7 @@ class _SettingsViewState extends State<SettingsView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Respaldo, exportación y nube',
+                  'Tus datos, respaldos y privacidad',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -432,8 +563,9 @@ class _SettingsViewState extends State<SettingsView> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.data_object_rounded,
                       color: LumaColors.violetAi),
-                  title: const Text('Copia de seguridad completa (JSON)'),
-                  subtitle: const Text('Cuentas, presupuestos, metas e historial'),
+                  title: const Text('Exportar copia de seguridad (JSON)'),
+                  subtitle:
+                      const Text('Lleva tus datos a otro celular o computador'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _showExportModal(
                     context,
@@ -442,13 +574,22 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                 ),
                 const Divider(height: 1),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.restore_rounded,
+                      color: Color(0xFF0EA5E9)),
+                  title: const Text('Importar copia de seguridad (JSON)'),
+                  subtitle: const Text('Restaura un respaldo guardado'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _showImportJsonDialog(context, vm),
+                ),
+                const Divider(height: 1),
                 const ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.cloud_done_rounded,
-                      color: Color(0xFF3B82F6)),
-                  title: Text('Almacenamiento local + listo para Firebase'),
+                  leading: Icon(Icons.lock_rounded, color: LumaColors.income),
+                  title: Text('100% tuyo · Almacenamiento local privado'),
                   subtitle: Text(
-                    'Tus datos se guardan automáticamente en tu dispositivo sin registro obligatorio.',
+                    'Nadie más tiene acceso a tus cuentas ni saldos. Todo se guarda directamente en tu dispositivo.',
                   ),
                 ),
                 const Divider(height: 1),
@@ -456,7 +597,7 @@ class _SettingsViewState extends State<SettingsView> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.restart_alt_rounded,
                       color: LumaColors.warning),
-                  title: const Text('Restaurar datos de ejemplo'),
+                  title: const Text('Cargar datos de ejemplo (demo)'),
                   onTap: () async {
                     await vm.resetDemoData();
                     if (!context.mounted) return;
@@ -475,138 +616,46 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  Future<void> _showAddAccountDialog(
+  Future<void> _showImportJsonDialog(
     BuildContext context,
     FinanceViewModel vm,
   ) async {
-    final nameCtrl = TextEditingController();
-    final instCtrl = TextEditingController();
-    final balCtrl = TextEditingController(text: '0');
-    AccountType type = AccountType.bank;
-    int selectedColorValue = 0xFF0EA57A;
-
-    const quickBanks = [
-      'Banco de Bogotá',
-      'Davivienda',
-      'BBVA',
-      'Banco de Occidente',
-      'Banco AV Villas',
-      'Scotiabank Colpatria',
-      'Lulo Bank',
-      'RappiPay',
-      'Ualá',
-      'Dale!',
-    ];
-
+    final ctrl = TextEditingController();
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Nueva cuenta o billetera'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Selección rápida de banco:',
-                  style: Theme.of(ctx).textTheme.labelMedium,
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: quickBanks.map((bankName) {
-                    final preset =
-                        ColombianBankCatalog.findByNameOrAlias(bankName);
-                    return ActionChip(
-                      label: Text(bankName, style: const TextStyle(fontSize: 12)),
-                      onPressed: () {
-                        setDialogState(() {
-                          nameCtrl.text = bankName;
-                          instCtrl.text = bankName;
-                          if (preset != null) {
-                            type = preset.defaultAccountType;
-                            selectedColorValue = preset.colorValue;
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre',
-                    hintText: 'Ej: Banco de Bogotá Ahorros',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: instCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Banco o app',
-                    hintText: 'Ej: Banco de Bogotá, Davivienda, BBVA',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<AccountType>(
-                  initialValue: type,
-                  decoration: const InputDecoration(labelText: 'Tipo'),
-                  items: AccountType.values
-                      .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => type = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: balCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Saldo inicial (COP)',
-                    prefixText: r'$ ',
-                  ),
-                ),
-              ],
-            ),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Importar respaldo JSON'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            hintText: 'Pega aquí el contenido JSON de tu copia de seguridad...',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty) return;
-                final bal = double.tryParse(
-                      balCtrl.text.replaceAll('.', '').trim(),
-                    ) ??
-                    0;
-                final inst = instCtrl.text.trim().isEmpty
-                    ? nameCtrl.text.trim()
-                    : instCtrl.text.trim();
-                final matchedColor =
-                    ColombianBankCatalog.findByNameOrAlias(inst)?.colorValue ??
-                        selectedColorValue;
-                await vm.addAccount(
-                  FinanceAccount(
-                    id: 'acc_${DateTime.now().microsecondsSinceEpoch}',
-                    name: nameCtrl.text.trim(),
-                    institution: inst,
-                    type: type,
-                    balanceCop: bal,
-                    colorValue: matchedColor,
-                  ),
-                );
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final ok = await vm.importJsonBackup(ctrl.text);
+              if (!ctx.mounted) return;
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  backgroundColor: ok ? LumaColors.income : LumaColors.expense,
+                  content: Text(
+                    ok
+                        ? '¡Respaldo restaurado con éxito!'
+                        : 'El texto JSON no es válido.',
+                  ),
+                ),
+              );
+            },
+            child: const Text('Restaurar'),
+          ),
+        ],
       ),
     );
   }

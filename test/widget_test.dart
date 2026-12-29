@@ -170,5 +170,49 @@ void main() {
       expect(vm.transactions.length, initialTxCount + 1);
       expect(vm.transactions.first.bankSource, 'Banco de Bogotá');
     });
+
+    test('startFreshWithUserSetup wipes demo data, sets Banco de Bogotá primary, and keeps API key',
+        () async {
+      final vm = FinanceViewModel(
+        repository: FinanceRepository(storage: LocalStorageService()),
+        screenshotAiService: ScreenshotAiService(),
+        insightsService: FinancialInsightsService(),
+      );
+      await vm.initialize();
+      await vm.setGeminiApiKey('TEST_KEY_123');
+      expect(vm.isDemoData, isTrue);
+
+      await vm.startFreshWithUserSetup(
+        userName: 'Felipe',
+        currency: CurrencyCode.cop,
+        accounts: const [
+          FinanceAccount(
+            id: 'acc_bdb',
+            name: 'Banco de Bogotá',
+            institution: 'Banco de Bogotá',
+            type: AccountType.bank,
+            balanceCop: 1500000,
+            colorValue: 0xFF0043A9,
+          ),
+        ],
+      );
+
+      expect(vm.isDemoData, isFalse);
+      expect(vm.transactions, isEmpty);
+      expect(vm.accounts, hasLength(1));
+      expect(vm.accounts.first.institution, 'Banco de Bogotá');
+      expect(vm.netWorthCop, 1500000);
+      expect(vm.geminiApiKey, 'TEST_KEY_123');
+
+      final backupJson = vm.exportJson();
+      await vm.resetDemoData();
+      expect(vm.isDemoData, isTrue);
+
+      final restored = await vm.importJsonBackup(backupJson);
+      expect(restored, isTrue);
+      expect(vm.isDemoData, isFalse);
+      expect(vm.accounts.first.institution, 'Banco de Bogotá');
+      expect(vm.geminiApiKey, 'TEST_KEY_123');
+    });
   });
 }
